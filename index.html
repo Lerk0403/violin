@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小提琴看音就拉</title>
+<meta name="claude:search" content="小提琴认音与指法练习卡。勾选弦和手指位置后随机出题，看五线谱和指法马上拉出来，用麦克风判断音准。适合初学者和进阶学生。">
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--ink:#1d2430;--mute:#647083;--line:#cfd6df;--wood:#8a3b1e;--ok:#17794a;--no:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a21;--card:#1f2631;--ink:#eaeef4;--mute:#9ba7b8;--line:#3a4453;--wood:#e08a63;--ok:#5fd39a;--no:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151a21;--card:#1f2631;--ink:#eaeef4;--mute:#9ba7b8;--line:#3a4453;--wood:#e08a63;--ok:#5fd39a;--no:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+h1{font:600 1.6rem/1.4 "Songti SC",STSong,"Noto Serif SC",SimSun,serif;letter-spacing:.35em;text-indent:.35em;text-align:center;margin:8px 0 18px}
+h1::after{content:"";display:block;width:48px;height:2px;margin:8px auto 0;background:var(--wood)}
+h2{font-size:1rem;margin:20px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+#q{font-size:2rem;font-weight:700;color:var(--wood);margin:0;height:3rem;line-height:3rem}
+#q.tip{font-size:1rem}
+#score{display:block;height:1.5em}
+#staff{width:100%;max-width:300px;height:210px;fill:var(--ink);stroke:var(--ink)}
+#fb{min-height:4.5em;font-size:1rem;font-weight:600}
+.ok{color:var(--ok)}.no{color:var(--no)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+#mic{background:var(--wood);color:var(--card);border-color:var(--wood);font-weight:700}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem;text-align:center}
+td,th{border:1px solid var(--line);padding:4px 2px;min-width:44px}
+td label{display:block}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--wood)}
+td{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+small{color:var(--mute)}
+#dd{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+summary{cursor:pointer}
+.row{align-items:center}
+.row label{display:inline-flex;align-items:center;gap:6px;height:40px;white-space:nowrap}
+.row input[type=checkbox]{margin:0}
+.row select{height:40px;padding:0 8px}
+@media(max-width:600px){
+main{padding:8px}
+table{table-layout:fixed;font-size:.75rem}
+td,th{min-width:0;padding:5px 0;overflow-wrap:anywhere}
+th:first-child{width:24px}
+}
+@media(min-width:700px){
+main{max-width:720px}
+table{font-size:.95rem}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>弦上识谱</h1>
+<div class="card">
+<p id="q"></p>
+<svg id="staff" viewBox="0 -30 300 220" aria-label="五线谱"></svg>
+<div id="fb" role="status">点“开始听琴”，然后拉出上面的音</div>
+<small id="score"></small>
+<div><small id="live"></small></div>
+</div>
+<div class="row">
+<button id="mic">开始听琴</button>
+<button id="ref">听标准音</button>
+<button id="next">下一题</button>
+</div>
+<div class="row">
+<label><input type="checkbox" id="sF" checked> 显示指法</label>
+<label><input type="checkbox" id="sS" checked> 显示五线谱</label>
+<label>音准 <select id="tol"><option value="45">宽松</option><option value="30" selected>标准</option><option value="15">严格</option></select></label>
+<label>限时 <select id="lim"><option value="0">不限</option><option value="5">5 秒</option><option value="3">3 秒</option><option value="2">2 秒</option></select></label>
+<label>定音 A= <select id="a4"><option>440</option><option>441</option><option>442</option></select></label>
+</div>
+<h2>勾选要练的音</h2>
+<div class="row">
+<button data-p="open">只练空弦</button>
+<button data-p="base">一把位基本音</button>
+<button data-p="none">清空全部</button>
+<button data-p="all">全选显示的把位</button>
+</div>
+<details id="dd"><summary id="sum"></summary><div id="opts" class="row"></div></details>
+<div id="tables"></div>
+<p><small id="count"></small></p>
+<p><small>麦克风只能判断音高，听不出你用哪根弦、哪根手指。例如 G 弦 4 指和 D 空弦是同一个音高，指法请自己或老师看。请在安静的地方，一次只拉一个音。</small></p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const STR=[['G',55],['D',62],['A',69],['E',76]];
+const PN=['半把位','一把位','二把位','三把位','四把位','五把位','六把位','七把位'],RN=['½','I','II','III','IV','V','VI','VII'];
+const cols=t=>t.split(' ').map(x=>x.split(':')).map(x=>[x[0],+x[1]]);
+const POS=['1指:1 2指:3 3指:4 高3指:5 4指:6','空弦:0 低1指:1 1指:2 低2指:3 2指:4 3指:5 高3指:6 4指:7','低1指:3 1指:4 2指:5 高2指:6 3指:7 低4指:8 4指:9','1指:5 低2指:6 2指:7 低3指:8 3指:9 4指:10 高4指:11','1指:7 2指:9 3指:10 高3指:11 4指:12','低1指:8 1指:9 2指:10 高2指:11 3指:12 4指:14','1指:10 低2指:11 2指:12 3指:14 4指:15 高4指:16','低1指:11 1指:12 2指:14 3指:16 4指:17 高4指:18'].map(cols);
+const L='CDEFGAB',PC=[0,2,4,5,7,9,11];
+function spell(m,low){const pc=m%12,o=Math.floor(m/12)-1;let i=PC.indexOf(pc),acc='';
+if(i<0){i=PC.indexOf((pc+(low?1:11))%12);acc=low?'♭':'♯'}
+return{name:L[i]+acc+o,acc,step:o*7+i}}
+const notes={};
+let saved=null;try{saved=JSON.parse(localStorage.getItem('sel2'))}catch(e){}
+$('#opts').innerHTML=PN.map((n,i)=>`<label><input type="checkbox" value="${i}"> ${n}</label>`).join('');
+const opts=[...document.querySelectorAll('#opts input')];
+POS.forEach((c,p)=>{
+let h=`<div data-t="${p}"><h2>${PN[p]}</h2><div class="wrap"><table><tr><th>弦</th>${c.map(x=>`<th>${x[0]}</th>`).join('')}</tr>`;
+STR.forEach(([st,base])=>{h+=`<tr><th>${st}</th>`;c.forEach(([f,off])=>{
+const id=p+st+off,m=base+off,n={id,m,f,p,off,text:(p===1?'':PN[p]+' ')+st+(off?' 弦 ':' ')+f,...spell(m,f[0]==='低')};
+notes[id]=n;h+=`<td><label><input type="checkbox" value="${id}"><br>${n.name}</label></td>`});h+='</tr>'});
+$('#tables').insertAdjacentHTML('beforeend',h+'</table></div></div>')});
+const boxes=[...document.querySelectorAll('#tables input')];
+const isBase=n=>n.p===1&&[0,2,4,5,7].includes(n.off);
+let lim,nt,cur=null,prev=null,start=0,tries=0,right=0,total=0,times=0,done=false,block=false,mute=0;
+const shown=p=>opts[p].checked;
+opts.forEach((o,i)=>o.checked=saved?saved.pos.includes(i):i===1);
+boxes.forEach(b=>b.checked=saved?saved.notes.includes(b.value):isBase(notes[b.value]));
+function refresh(){
+document.querySelectorAll('[data-t]').forEach(d=>d.hidden=!shown(+d.dataset.t));
+const on=opts.filter(o=>o.checked).map(o=>+o.value);
+$('#sum').textContent='把位：'+(on.map(i=>PN[i]).join('、')||'请点这里选择');
+$('#count').textContent=on.length?'已选：'+on.map(i=>`${PN[i]} ${boxes.filter(b=>b.checked&&notes[b.value].p===i).length} 个`).join('，'):''}
+function save(){refresh();try{localStorage.setItem('sel2',JSON.stringify({pos:opts.filter(o=>o.checked).map(o=>+o.value),notes:boxes.filter(b=>b.checked).map(b=>b.value)}))}catch(e){}}
+function preset(k){
+if(k==='open'||k==='base')opts[1].checked=true;
+boxes.forEach(b=>{const n=notes[b.value];
+if(k==='none')b.checked=false;
+else if(k==='all'){if(shown(n.p))b.checked=true}
+else{if(shown(n.p))b.checked=k==='open'?n.p===1&&n.off===0:isBase(n)}});save();next()}
+const s2y=s=>130-(s-30)*7;
+function draw(){
+const y=s2y;let h='';
+for(let s=30;s<=38;s+=2)h+=`<path d="M20 ${y(s)}H280" stroke-width="1"/>`;
+h+=`<path fill="none" stroke-width="3" stroke-linecap="round" d="M54 118C54 108 67 108 67 119C66 129 55 133 47 128C36 121 36 109 44 100L58 86C66 76 66 60 59 54C51 59 49 70 51 82L61 140C64 156 49 159 46 150"/><circle cx="49" cy="149" r="4"/>`;
+if(cur){const s=cur.step,ny=y(s);
+for(let k=28;k>=s;k-=2)h+=`<path d="M153 ${y(k)}h34"/>`;
+for(let k=40;k<=s;k+=2)h+=`<path d="M153 ${y(k)}h34"/>`;
+h+=`<ellipse cx="170" cy="${ny}" rx="10" ry="7" transform="rotate(-18 170 ${ny})"/><path d="${s<34?`M179 ${ny}v-44`:`M161 ${ny}v44`}" stroke-width="2"/>`;
+if(cur.acc)h+=`<text x="134" y="${ny+7}" font-size="24" stroke="none">${cur.acc}</text>`}
+if(cur&&$('#sF').checked&&(!cur.off||cur.f.includes('4')))h+=`<text x="170" y="${Math.min(62,s2y(cur.step)-(cur.step<34?52:16))}" text-anchor="middle" font-size="24" stroke="none">${cur.off?cur.f.match(/\d/)[0]:0}</text>`;
+if(cur&&cur.off&&cur.p!==1)h+=`<text x="280" y="24" text-anchor="end" font-size="16" stroke="none">${PN[cur.p]}</text>`;
+$('#staff').innerHTML=h;
+$('#staff').style.display=$('#sS').checked?'':'none';
+$('#q').className=cur?'':'tip';
+$('#q').textContent=!cur?'请先勾选音符':$('#sS').checked?'':$('#sF').checked?cur.text:cur.name}
+function say(t,c){$('#fb').textContent=t;$('#fb').className=c||''}
+function next(){
+clearTimeout(lim);clearTimeout(nt);
+const sec=+$('#lim').value;
+if(sec)lim=setTimeout(()=>{if(done||!cur)return;done=true;if(stream){total++;$('#score').textContent=`一次就对 ${right}/${total}`}say(`时间到：${cur.text}（${cur.name}）`,'no');nt=setTimeout(next,1500)},sec*1000);
+const pool=boxes.filter(b=>b.checked&&shown(notes[b.value].p)).map(b=>notes[b.value]);
+prev=cur;let c=pool.filter(n=>!prev||n.m!==prev.m);if(!c.length)c=pool;
+cur=c[Math.floor(Math.random()*c.length)]||null;
+done=false;tries=0;block=!!prev;start=performance.now();draw();say(cur?'':'在下面勾选至少一个音')}
+const freq=m=>+$('#a4').value*2**((m-69)/12);
+let ac;const ctx=()=>(ac=ac||new AudioContext(),ac.resume(),ac);
+$('#ref').onclick=()=>{if(!cur)return;const a=ctx(),o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=freq(cur.m);g.gain.value=.25;o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+1.2);mute=performance.now()+1600};
+function pitch(b,sr){
+let e=0;for(const v of b)e+=v*v;if(Math.sqrt(e/b.length)<.002)return 0;
+const W=2048,max=Math.min(Math.floor(sr/170),b.length-W),d=[1];let sum=0;
+for(let t=1;t<=max;t++){let s=0;for(let i=0;i<W;i++){const x=b[i]-b[i+t];s+=x*x}sum+=s;d[t]=s*t/(sum||1)}
+for(let t=20;t<max;t++)if(d[t]<.15){while(t+1<max&&d[t+1]<d[t])t++;
+const a=d[t-1],c=d[t+1],k=a+c-2*d[t];return sr/(t+(k?(a-c)/(2*k):0))}
+return 0}
+let stream,timer,hist=[];
+function listen(an,buf){
+const now=performance.now();if(now<mute){hist=[];return}
+const f=pitch((an.getFloatTimeDomainData(buf),buf),ac.sampleRate);
+const vol=Math.min(100,Math.round(Math.sqrt(buf.reduce((a,v)=>a+v*v,0)/buf.length)*1000));
+const h=f?spell(Math.round(69+12*Math.log2(f/+$('#a4').value)),false).name:'';
+$('#live').textContent=`麦克风音量 ${vol}，听到：${h||'还认不出'}`;
+if(!f){hist=[];block=false;return}
+hist.push(69+12*Math.log2(f/+$('#a4').value));if(hist.length>12)hist.shift();
+if(!cur||done||hist.length<4)return;
+const r=hist.slice(-4);if(Math.max(...r)-Math.min(...r)>.5)return;
+const m=r.reduce((a,b)=>a+b)/4,cents=Math.round((m-cur.m)*100),tol=+$('#tol').value;
+if(block){if(Math.round(m)===prev.m)return;block=false}
+if(Math.abs(cents)<=tol){done=true;total++;const t=(now-start)/1000;if(!tries){right++;times+=t}
+say(`✓ 对了！用时 ${t.toFixed(1)} 秒，偏差 ${cents>0?'+':''}${cents} 音分`,'ok');
+$('#score').textContent=`一次就对 ${right}/${total}`+(right?`，平均 ${(times/right).toFixed(1)} 秒`:'');
+clearTimeout(lim);nt=setTimeout(next,1200)}
+else if(hist.length>=8){const s=hist.slice(-8);if(Math.max(...s)-Math.min(...s)>.5)return;tries=1;
+say(Math.abs(cents)<80?`音${cents>0?'偏高，手指往琴头方向移一点':'偏低，手指往琴马方向移一点'}（${cents} 音分）${cur.off?'':'。空弦请调弦'}`:`✗ 听到的是 ${spell(Math.round(m),false).name}，要拉 ${cur.name}`,'no')}}
+function stop(){clearInterval(timer);stream&&stream.getTracks().forEach(t=>t.stop());stream=null;$('#mic').textContent='开始听琴'}
+$('#mic').onclick=async()=>{
+if(stream){stop();say('已停止听琴');return}
+const a=ctx();
+try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+catch(e){say('用不了麦克风。请用电脑或手机浏览器打开本页，并允许麦克风。','no');return}
+const an=a.createAnalyser();an.fftSize=4096;a.createMediaStreamSource(stream).connect(an);
+const buf=new Float32Array(4096);hist=[];timer=setInterval(()=>listen(an,buf),60);
+$('#mic').textContent='● 正在听（点击停止）';next();block=false};
+$('#next').onclick=next;
+$('#lim').onchange=next;
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>preset(b.dataset.p));
+$('#tables').onchange=$('#opts').onchange=()=>{save();next()};
+let drag=null;
+function paint(td){const r=td.parentElement.rowIndex,c=td.cellIndex,between=(v,a,b)=>v>=Math.min(a,b)&&v<=Math.max(a,b);
+drag.all.forEach((b,i)=>{const d=b.closest('td');b.checked=between(d.parentElement.rowIndex,drag.r,r)&&between(d.cellIndex,drag.c,c)?drag.on:drag.old[i]})}
+$('#tables').onpointerdown=e=>{const td=e.target.closest('td');if(!td||e.button)return;e.preventDefault();
+const t=td.closest('table'),all=[...t.querySelectorAll('input')];
+drag={t,all,r:td.parentElement.rowIndex,c:td.cellIndex,on:!td.querySelector('input').checked,old:all.map(b=>b.checked)};paint(td)};
+document.addEventListener('pointermove',e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY),td=el&&el.closest('td');if(td&&td.closest('table')===drag.t)paint(td)});
+const endDrag=()=>{if(drag){drag=null;save();next()}};
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+$('#tables').addEventListener('click',e=>{if(e.detail&&e.target.closest('td'))e.preventDefault()});
+refresh();
+$('#sF').onchange=$('#sS').onchange=draw;
+next();
+</script>
+</body>
+</html>
